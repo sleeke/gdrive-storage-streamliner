@@ -70,3 +70,4 @@ python3 extract_mbox_attachments.py
 - Keep 80-char docstrings and comments for readability
 - Use `f-string` formatting for output messages
 - Maintain consistent indentation (4 spaces)
+- Keep this Readme up to date with any new tools or changes to existing ones

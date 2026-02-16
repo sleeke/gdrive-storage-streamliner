@@ -18,6 +18,16 @@ import email
 from email.header import decode_header
 import sys
 from pathlib import Path
+import hashlib
+from datetime import datetime
+try:
+    from audit_log import append_log, compute_sha256, now_iso
+    AUDIT_LOG_FILE = Path('audit_log.jsonl')
+except Exception:
+    append_log = None
+    compute_sha256 = None
+    now_iso = lambda: datetime.now().isoformat()
+    AUDIT_LOG_FILE = None
 
 
 # File type categories
@@ -160,11 +170,27 @@ def extract_attachments_from_message(message, base_output_dir, message_index):
                         # Save attachment
                         with open(output_path, 'wb') as f:
                             f.write(payload)
-                        
+
                         # Show relative path from base output dir
                         rel_path = os.path.relpath(output_path, base_output_dir)
                         print(f"  Extracted: {rel_path}")
                         attachment_count += 1
+
+                        # Audit log the new file
+                        try:
+                            if append_log:
+                                size = os.path.getsize(output_path)
+                                sha = compute_sha256(output_path) if compute_sha256 else None
+                                entry = {
+                                    'timestamp': now_iso(),
+                                    'action': 'CREATE',
+                                    'path': str(Path(output_path).resolve()),
+                                    'size': size,
+                                    'sha256': sha
+                                }
+                                append_log(str(AUDIT_LOG_FILE), entry)
+                        except Exception:
+                            pass
                 except Exception as e:
                     print(f"  Error extracting {filename}: {e}")
     

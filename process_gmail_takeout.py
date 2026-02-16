@@ -24,6 +24,16 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from datetime import datetime
 
+# Optional audit logging (records only changes made by these scripts)
+try:
+    from audit_log import append_log, compute_sha256, now_iso
+    AUDIT_LOG_FILE = Path('audit_log.jsonl')
+except Exception:
+    append_log = None
+    compute_sha256 = None
+    now_iso = lambda: datetime.now().isoformat()
+    AUDIT_LOG_FILE = None
+
 
 # File type categories (reused from extract_mbox_attachments.py)
 FILE_CATEGORIES = {
@@ -395,6 +405,22 @@ def copy_mbox_files_to_mail(mbox_entries, swap_volume, base_name):
             print(f"  Copying {mbox_path} -> {dest_path}")
             shutil.copy2(mbox_path, dest_path)
 
+            # Audit log entry
+            try:
+                if append_log:
+                    size = dest_path.stat().st_size if dest_path.exists() else None
+                    sha = compute_sha256(dest_path) if compute_sha256 and dest_path.exists() else None
+                    entry = {
+                        'timestamp': now_iso(),
+                        'action': 'CREATE',
+                        'path': str(dest_path),
+                        'size': size,
+                        'sha256': sha
+                    }
+                    append_log(str(AUDIT_LOG_FILE), entry)
+            except Exception:
+                pass
+
             created_files.append(str(dest_path))
 
         print("  ✓ MBOX copy complete")
@@ -456,8 +482,41 @@ def copy_attachments_to_sortme(source_dir, swap_volume, base_name, mbox_entries)
                 d = os.path.join(dest_folder, item)
                 if os.path.isdir(s):
                     shutil.copytree(s, d)
+                    # log files inside copied dir
+                    if append_log:
+                        for root, _, files in os.walk(d):
+                            for fn in files:
+                                fp = Path(root) / fn
+                                try:
+                                    size = fp.stat().st_size
+                                    sha = compute_sha256(fp) if compute_sha256 else None
+                                    entry = {
+                                        'timestamp': now_iso(),
+                                        'action': 'CREATE',
+                                        'path': str(fp),
+                                        'size': size,
+                                        'sha256': sha
+                                    }
+                                    append_log(str(AUDIT_LOG_FILE), entry)
+                                except Exception:
+                                    pass
                 else:
                     shutil.copy2(s, d)
+                    if append_log:
+                        try:
+                            fp = Path(d)
+                            size = fp.stat().st_size
+                            sha = compute_sha256(fp) if compute_sha256 else None
+                            entry = {
+                                'timestamp': now_iso(),
+                                'action': 'CREATE',
+                                'path': str(fp),
+                                'size': size,
+                                'sha256': sha
+                            }
+                            append_log(str(AUDIT_LOG_FILE), entry)
+                        except Exception:
+                            pass
 
             created_folders.append(str(dest_folder))
 

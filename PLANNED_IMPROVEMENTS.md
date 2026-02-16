@@ -4,6 +4,13 @@ This document tracks upcoming features and enhancements for the GDrive Storage S
 
 ## High Priority
 
+### Preserving metadata
+**Purpose:** Try to retain some date information from the original files 
+
+**Features:**
+- Set the file created and modified date to the date of the amil it came from
+- Set the file created and modified date to the date contained in the filename where possible
+
 ### File Organizer
 **Purpose:** Categorize, deduplicate, and organize files by type, size, and date.
 
